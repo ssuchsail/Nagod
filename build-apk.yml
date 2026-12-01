@@ -1,0 +1,46 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create . --platforms=android --org bd.digitalfinancialtechnologies --project-name nagod_wallet
+
+      - name: Set private-test app display name
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s = s.replace('android:label="nagod_wallet"', 'android:label="Nagod (Private Test)"')
+          s = s.replace('android:label="nagad_authorized_client"', 'android:label="Nagod (Private Test)"')
+          p.write_text(s)
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nagod-private-test-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
